@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 
 const STATE_DIR = process.env.RETENTIA_HOOK_STATE_DIR || join(homedir(), ".retentia", "hooks", "state");
 const ACTIVE_TURN_DIR = join(STATE_DIR, "active-turns");
+const RECENT_RECALL_MS = 30 * 60 * 1000;
 const RETENTIA_READ_MARKERS = [
   "memory_search",
   "memory_context",
@@ -21,7 +22,7 @@ const RETENTIA_READ_MARKERS = [
 const RETENTIA_WRITE_MARKERS = ["memory_add", "agent_event"];
 const TOOL_DISCOVERY_MARKERS = ["tool_search", "tools_search"];
 const RETENTIA_POLICY_MESSAGE =
-  "Retentia is the mandatory local working memory for technical tasks. Before using technical tools, inspect Retentia with memory_search, memory_context, or dashboard_snapshot. If Retentia tools are not initially visible, inspect ALL_TOOLS for mcp__retentia__ tools or use tool_search; then call mcp__retentia__health_check. A health check alone does not replace memory inspection. During execution, keep durable findings, blockers, decisions, and progress in Retentia. Before finishing the task, write a completion log to Retentia with agent_event or memory_add. If Retentia remains unavailable, stop and report that blocker explicitly. Exception: when the task is specifically to diagnose, repair, or restore Retentia itself, Retentia may be skipped if unavailable; proceed with local config, transport, and connectivity checks and document the bypass.";
+  "For technical work, recall the task in Retentia (memory_search, memory_context, or dashboard_snapshot). If the tools are absent, discover them and check health. Log durable progress and the final outcome with agent_event or memory_add. If Retentia remains unavailable, report the blocker. Retentia repair may proceed locally.";
 
 function readPayload() {
   try {
@@ -72,6 +73,10 @@ function activeTurnPath(session) {
   return join(ACTIVE_TURN_DIR, session + ".json");
 }
 
+function recallPath(session) {
+  return join(STATE_DIR, "recent-recall", session + ".json");
+}
+
 function readJsonFile(path, fallback) {
   try {
     if (!existsSync(path)) {
@@ -85,8 +90,8 @@ function readJsonFile(path, fallback) {
 
 function writeJsonFile(path, value) {
   mkdirSync(dirname(path), { recursive: true });
-  const tempPath = path + ".tmp";
-  writeFileSync(tempPath, JSON.stringify(value));
+  const tempPath = path + "." + process.pid + ".tmp";
+  writeFileSync(tempPath, JSON.stringify(value), { mode: 0o600 });
   renameSync(tempPath, path);
 }
 
@@ -249,11 +254,27 @@ function isSubstantiveTool(toolName) {
   );
 }
 
+function isSameTaskContinuation(payload, session) {
+  if (!(payload.session_id || payload.sessionId) || !payload.cwd) return false;
+  const prompt = String(payload.prompt || payload.user_prompt || payload.message || "").trim();
+  if (!/^(?:(?:s[iì]|yes|ok|va bene)[, ]+)?(?:continua|prosegui|go ahead|carry on|continue)(?: con (?:il )?(?:piano|perimetro) (?:gi[aà] )?concordato)?[.!]?$/i.test(prompt)) return false;
+  const receipt = readJsonFile(recallPath(session), {});
+  const age = Date.now() - receipt.at;
+  return receipt.cwd === payload.cwd && age >= 0 && age <= RECENT_RECALL_MS;
+}
+
 function userPromptSubmit(payload) {
   const { session, turn } = startTurn(payload);
   const path = turnStatePath(session, turn);
   const state = loadState(path);
   state.retentiaRepairTask = isRetentiaRepairTask(payload);
+  if (isSameTaskContinuation(payload, session)) {
+    state.retentiaInspected = true;
+    saveState(path, state);
+    return;
+  }
+  // An unrelated user turn invalidates the narrow continuation receipt.
+  try { unlinkSync(recallPath(session)); } catch {}
   saveState(path, state);
 
   output({
@@ -310,6 +331,10 @@ function postToolUse(payload) {
   }
   if (isRetentiaRead(toolName) && successfulResult(payload)) {
     state.retentiaInspected = true;
+    const { session, turn } = resolveTurn(payload);
+    if ((payload.session_id || payload.sessionId) && payload.cwd && readJsonFile(activeTurnPath(session), {}).turn === turn) {
+      writeJsonFile(recallPath(session), { cwd: payload.cwd, at: Date.now() });
+    }
   }
   if (isRetentiaWrite(toolName) && successfulResult(payload)) {
     state.retentiaUpdated = true;

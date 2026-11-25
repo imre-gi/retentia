@@ -40,7 +40,7 @@ test("a reinstall upgrades the hook and preserves registrations and silent compl
     }
     function event(name: string, extra: Record<string, unknown> = {}) {
       const input = join(dir, "event.json");
-      writeFileSync(input, JSON.stringify({ session_id: "s", turn_id: "t", ...extra }));
+      writeFileSync(input, JSON.stringify({ session_id: "s", turn_id: "t", cwd: dir, ...extra }));
       const fd = openSync(input, "r");
       try {
         return execFileSync(process.execPath, [hook, name], {
@@ -57,6 +57,13 @@ test("a reinstall upgrades the hook and preserves registrations and silent compl
     expect(JSON.parse(event("stop"))).toEqual({ continue: false, stopReason: expect.any(String) });
     event("post-tool-use", { tool_name: "mcp__retentia__agent_event", tool_response: { ok: true } });
     expect(event("stop")).toBe("");
+    const continuation = { turn_id: "next" };
+    expect(event("user-prompt-submit", { ...continuation, prompt: "Sì, continua." })).toBe("");
+    expect(event("pre-tool-use", { ...continuation, tool_name: "Bash" })).toBe("");
+    const newTask = { turn_id: "new" };
+    event("user-prompt-submit", { ...newTask, prompt: "Implementa una nuova funzione." });
+    expect(JSON.parse(event("pre-tool-use", { ...newTask, tool_name: "Bash" })))
+      .toHaveProperty("hookSpecificOutput.permissionDecision", "deny");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

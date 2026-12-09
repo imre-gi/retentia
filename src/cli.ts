@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { getV2DataFilePath } from "./v2-config.js";
 import { V2MemoryEngine } from "./v2-engine.js";
 import { startV2McpServer } from "./v2-mcp-server.js";
@@ -440,7 +441,7 @@ function installV2Mcp(
     "add",
     name,
     "--",
-    "node",
+    ...nodeLaunch(scriptPath),
     scriptPath,
     "mcp",
     "--data-file",
@@ -506,13 +507,14 @@ function buildV2McpConfig(
   const name =
     getOptionalString(parsed.options.name) || DEFAULT_V2_MCP_SERVER_NAME;
   const args = [scriptPath, "mcp", "--data-file", dataFile];
+  const [nodeCommand, ...nodeArgs] = nodeLaunch(scriptPath);
 
   if (client === "codex") {
     return {
       client,
       name,
       command: "codex",
-      args: ["mcp", "add", name, "--", "node", ...args],
+      args: ["mcp", "add", name, "--", nodeCommand, ...nodeArgs, ...args],
     };
   }
 
@@ -521,11 +523,18 @@ function buildV2McpConfig(
     name,
     mcpServers: {
       [name]: {
-        command: "node",
-        args,
+        command: nodeCommand,
+        args: [...nodeArgs, ...args],
       },
     },
   };
+}
+
+function nodeLaunch(scriptPath: string): string[] {
+  void scriptPath;
+  return process.platform === "win32"
+    ? ["node"]
+    : ["/bin/sh", join(dirname(dirname(fileURLToPath(import.meta.url))), "scripts", "node-launcher.sh")];
 }
 
 function writeCodexMcpConfigToml(
@@ -537,9 +546,10 @@ function writeCodexMcpConfigToml(
     process.env.RETENTIA_CODEX_CONFIG ||
     join(homedir(), ".codex", "config.toml");
   const header = `[mcp_servers.${formatTomlKey(name)}]`;
+  const [nodeCommand, ...nodeArgs] = nodeLaunch(scriptPath);
   const body = [
-    `command = "node"`,
-    `args = ${formatTomlStringArray([scriptPath, "mcp", "--data-file", dataFile])}`,
+    `command = "${escapeTomlString(nodeCommand)}"`,
+    `args = ${formatTomlStringArray([...nodeArgs, scriptPath, "mcp", "--data-file", dataFile])}`,
   ];
 
   mkdirSync(dirname(configPath), { recursive: true });

@@ -133,8 +133,9 @@ function writeClaudeCodeConfigReference() {
 function writeVsCodeMcpConfigs() {
   const config = {
     type: "stdio",
-    command: "node",
+    command: process.platform === "win32" ? "node" : "/bin/sh",
     args: [
+      ...(process.platform === "win32" ? [] : [join(ROOT_DIR, "scripts", "node-launcher.sh")]),
       join(ROOT_DIR, "dist", "cli.js"),
       "mcp",
       "--data-file",
@@ -167,8 +168,9 @@ function writeCodexMcpConfigToml() {
     join(homedir(), ".codex", "config.toml");
   const header = "[mcp_servers.retentia]";
   const body = [
-    `command = "node"`,
+    `command = "${process.platform === "win32" ? "node" : "/bin/sh"}"`,
     `args = ${formatTomlStringArray([
+      ...(process.platform === "win32" ? [] : [join(ROOT_DIR, "scripts", "node-launcher.sh")]),
       join(ROOT_DIR, "dist", "cli.js"),
       "mcp",
       "--data-file",
@@ -282,7 +284,9 @@ function installClaudeCodeHooks(hookScriptPath, userDirectory) {
 function buildRetentiaHookSpecs(hookScriptPath, includeToolMatchers = false) {
   function definition(event, statusMessage, matcher) {
     return {
-      command: shellCommand([process.execPath, hookScriptPath]) + " " + event,
+      command: shellCommand(process.platform === "win32"
+        ? [process.execPath, hookScriptPath]
+        : ["/bin/sh", join(ROOT_DIR, "scripts", "node-launcher.sh"), "--hook", hookScriptPath]) + " " + event,
       event,
       hookScriptPath,
       statusMessage,
@@ -361,6 +365,7 @@ function upsertRetentiaHooks(
 function registeredCommand(entry, spec) {
   if (entry?.type !== "command" || typeof entry.command !== "string") return null;
   const command = entry.command;
+  if (command === spec.command) return command;
   const userDirectory = resolve(dirname(spec.hookScriptPath), "../..");
   const legacy = join(userDirectory, ".codex", "hooks", "retentia_enforcement.py");
   for (const script of [spec.hookScriptPath, legacy]) {
@@ -381,9 +386,10 @@ function registeredCommand(entry, spec) {
       if (script === legacy && /^python(?:3(?:\.\d+)?)?(?:\.exe)?$/i.test(basename(executable))) return "";
       if (script !== spec.hookScriptPath || !/^(?:node|nodejs)(?:\.exe)?$/i.test(basename(executable))) continue;
       if (!isAbsolute(executable)) return "";
+      if (process.platform !== "win32") return "";
       try {
         accessSync(executable, constants.X_OK);
-        if (statSync(executable).isFile()) return command;
+        if (statSync(executable).isFile() && spawnSync(executable, ["--version"], { stdio: "ignore" }).status === 0) return command;
       } catch { /* Upgrade registrations whose interpreter was removed. */ }
       return "";
     }

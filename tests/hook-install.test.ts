@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
@@ -21,13 +21,10 @@ test("a reinstall upgrades the hook and preserves registrations and silent compl
     const originals = configs.map(path => {
       const cfg = JSON.parse(readFileSync(path, "utf8"));
       cfg.hooks.Stop.push({ hooks: [{ type: "command", command: "'/opt/audit-hook' '" + hook + "' stop" }] });
-      if (existsSync("/usr/bin/node") && process.platform !== "win32") {
-        cfg.hooks.Stop[0].hooks[0].command = "'/usr/bin/node' '" + hook + "' stop";
-      }
+      const original = JSON.stringify(cfg);
       if (process.platform !== "win32") {
         cfg.hooks.UserPromptSubmit[0].hooks[0].command = "'" + priorNode + "' '" + hook + "' user-prompt-submit";
       }
-      const original = JSON.stringify(cfg);
       cfg.hooks.Stop.push(cfg.hooks.Stop[0]);
       writeFileSync(path, JSON.stringify(cfg));
       return original;

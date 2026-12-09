@@ -178,7 +178,7 @@
         "uninstall:local": "node ./scripts/local-uninstall.mjs"
     },
     "devDependencies": {
-        "@vscode/vsce": "^3.6.0",
+        "@vscode/vsce": "^4.1.1",
         "@types/node": "^24.6.0",
         "@types/vscode": "^1.80.0",
         "typescript": "^5.9.3"

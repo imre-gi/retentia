@@ -1,34 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const answers = [
-  ["Reserve stock before payment.", "Decision"],
-  ["Release the reservation after ten minutes.", "Constraint"],
-  ["Verify retries after a payment timeout.", "Open task"],
-];
-const reasons = [
-  $(".result p").textContent,
-  "An abandoned payment should not keep the last item unavailable to other shoppers.",
-  "Let the first request finish late. Confirm that retrying leaves one charge and one reservation.",
-];
-const questions = document.querySelectorAll("#questions button");
-questions.forEach((button, index) => {
-  button.onclick = () => {
-    questions.forEach((item) =>
-      item.setAttribute("aria-pressed", item === button),
-    );
-    $(".result h3").textContent = answers[index][0];
-    $(".result p").textContent = reasons[index];
-    $(".result code").textContent = answers[index][1] + " / 0" + (index + 1);
-    if (!reduced.matches)
-      $(".result h3").animate(
-        [
-          { opacity: 0, transform: "translateY(15px)", filter: "blur(5px)" },
-          { opacity: 1, transform: "none", filter: "none" },
-        ],
-        { duration: 420, easing: "ease-out" },
-      );
-  };
-});
 let copyTimer;
 $("#copy").onclick = async function () {
   const commands = $("pre code");
@@ -95,7 +66,7 @@ let yaw = 0,
   playing = !reduced.matches;
 const colors = Array.from(
   { length: 32 },
-  (_, i) => "rgba(15,57,255," + (0.23 + i * 0.024) + ")",
+  (_, i) => `hsla(${270 - i * 2.9},100%,${56 + i * 0.8}%,${0.28 + i * 0.022})`,
 );
 function draw(now) {
   frame = 0;
@@ -245,3 +216,231 @@ document.addEventListener("keydown", (event) => {
     menu.focus();
   }
 });
+
+const sessions = [
+  {
+    topic: "basket → checkout",
+    question: "Can I retry a timed-out basket payment?",
+    answer:
+      "Check the payment status first. The original charge may have succeeded. Test a late response and verify a single charge.",
+    missing:
+      "I need the payment provider’s timeout behavior and the team’s retry policy before I can suggest a safe retry.",
+    notes: [
+      "Design review · Check status before retrying. Hold the item for ten minutes, then release the reservation.",
+      "Test log · The client timed out at 30 s. The payment succeeded at 32 s. An immediate retry charged twice.",
+      "Regression test · Delay the first response past the timeout. Expect one charge and one reservation.",
+    ],
+  },
+  {
+    topic: "v1 → API",
+    question: "Can we remove the old API route today?",
+    answer:
+      "Keep v1 for the mobile client. Check the last seven days of traffic before removing it. Yesterday’s log still shows v1 requests.",
+    missing:
+      "Which clients still use v1? I need the deprecation agreement and recent traffic logs.",
+    notes: [
+      "Migration plan · Remove v1 after seven consecutive days with no requests.",
+      "Access summary · The previous mobile release still called v1 yesterday, after the web app switched to v2.",
+      "Release checklist · Repeat the traffic check after the mobile update rolls out.",
+    ],
+  },
+  {
+    topic: "CI → runtime",
+    question: "The build broke again. What fixed it last time?",
+    answer:
+      "Compare the Node version with the native module build. Last time a clean install under the current runtime fixed it. Check the cache key too.",
+    missing:
+      "Please share the earlier failure log, runtime versions and the fix you tried.",
+    notes: [
+      "Build notes · Key the dependency cache by Node version as well as the lockfile.",
+      "Build log · A native module compiled under Node 20 failed to load under Node 22. A clean install passed.",
+      "CI check · Run with a warm cache after changing Node versions and verify the native module loads.",
+    ],
+  },
+];
+const stream = $("#stream"),
+  brush = stream.getContext("2d");
+let enabled = true,
+  active = 0,
+  paused = reduced.matches,
+  inView = false,
+  clock = 0,
+  stamp = 0,
+  raf = 0;
+const selectors = document.querySelectorAll(".deck .cases button");
+const records = document.querySelectorAll("#records button");
+function reveal(el) {
+  if (!paused && !reduced.matches)
+    el.animate(
+      [
+        { opacity: 0.18, transform: "translateY(12px)", filter: "blur(6px)" },
+        { opacity: 1, transform: "none", filter: "none" },
+      ],
+      { duration: 480, easing: "ease-out" },
+    );
+}
+function inspect(n) {
+  records.forEach((b, i) => b.setAttribute("aria-pressed", i === n));
+  $("#source").textContent = sessions[active].notes[n];
+  reveal($("#source"));
+}
+function updateHandoff() {
+  const item = sessions[active];
+  selectors.forEach((b, i) => b.setAttribute("aria-pressed", i === active));
+  $("#bridge").setAttribute("aria-checked", enabled);
+  $("#bridge span").textContent = enabled ? "ON" : "OFF";
+  $("#demo").classList.toggle("offline", !enabled);
+  $("#topic").textContent = enabled ? item.topic : "Disconnected";
+  $("#prompt").textContent = item.question;
+  $("#found").textContent = enabled
+    ? "Claude Code / 3 records recalled"
+    : "Claude Code / No shared records";
+  $("#reply").textContent = enabled ? item.answer : item.missing;
+  $("#records").hidden = !enabled;
+  inspect(0);
+  reveal($(".handoff"));
+  clock = 0;
+  requestStream();
+}
+selectors.forEach(
+  (b, i) =>
+    (b.onclick = () => {
+      active = i;
+      updateHandoff();
+    }),
+);
+records.forEach((b, i) => (b.onclick = () => inspect(i)));
+$("#bridge").onclick = () => {
+  enabled = !enabled;
+  updateHandoff();
+};
+function setPaused(value) {
+  paused = value;
+  $("#freeze").textContent = paused ? "▷ Play" : "Ⅱ Pause";
+  requestStream();
+}
+$("#freeze").onclick = () => setPaused(!paused);
+$("#restart").onclick = () => {
+  setPaused(false);
+  updateHandoff();
+};
+reduced.addEventListener("change", () => setPaused(reduced.matches));
+function requestStream() {
+  if (!raf) raf = requestAnimationFrame(renderStream);
+}
+// Project helical strands around a shared axis. Each packet converges on
+// the local store, then diverges toward the next session.
+function renderStream(now) {
+  raf = 0;
+  if (!inView && stream.width === stream.clientWidth) return;
+  if (!paused) clock += Math.min(50, now - stamp) / 1000;
+  stamp = now;
+  const w = stream.clientWidth,
+    h = stream.clientHeight,
+    mid = h / 2;
+  const ratio = Math.min(2, devicePixelRatio);
+  if (
+    stream.width !== Math.round(w * ratio) ||
+    stream.height !== Math.round(h * ratio)
+  ) {
+    stream.width = Math.round(w * ratio);
+    stream.height = Math.round(h * ratio);
+    brush.setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
+  brush.clearRect(0, 0, w, h);
+  brush.globalCompositeOperation = "lighter";
+  const time = clock,
+    phase = (time % 7) / 7;
+  const colors = ["#9c7aff", "#5da6ff", "#38ffda"];
+  const grad = brush.createLinearGradient(0, 0, w, 0);
+  grad.addColorStop(0, colors[active]);
+  grad.addColorStop(0.5, "#57efef");
+  grad.addColorStop(1, "#ff9866");
+  const label = enabled
+    ? ["01 / Save records", "02 / Resolve topic", "03 / Restore context"][
+        Math.min(2, Math.floor(phase * 3))
+      ]
+    : "No memory transfer";
+  if ($("#trace").textContent !== label) {
+    $("#trace").textContent = label;
+    document
+      .querySelectorAll(".port")
+      .forEach((port, i) =>
+        port.classList.toggle("lit", enabled && i === Math.floor(phase * 3)),
+      );
+  }
+  for (let i = 0; i < 320; i++) {
+    const x = ((i * 0.618 + time * 0.012) % 1) * w;
+    brush.fillStyle = "rgba(170,200,255," + (0.25 + 0.21 * sin(time + i)) + ")";
+    brush.fillRect(x, h * (0.5 + 0.49 * sin(i * 127)), 1.4, 1.4);
+  }
+  function position(u, k) {
+    const radius = h * (0.035 + 0.31 * Math.pow(Math.sin(tau * u), 2));
+    const theta = u * (10 + active * 2) - time * 1.35 + k * 0.09;
+    return (
+      mid +
+      radius *
+        (0.68 * sin(theta) + 0.32 * sin(theta * 1.8 + time * 0.56 + active))
+    );
+  }
+  brush.strokeStyle = grad;
+  for (let k = 0; k < 76; k++) {
+    brush.beginPath();
+    for (let j = 0; j <= 180; j++) {
+      const u = j / 180;
+      if (!enabled && u > 0.32) break;
+      const x = w * (0.1 + 0.8 * u);
+      brush.lineTo(x, position(u, k));
+    }
+    brush.globalAlpha = enabled ? 0.19 + 0.08 * cos(k) : 0.025;
+    brush.lineWidth = k % 8 === 0 ? 1.6 : 0.65;
+    brush.stroke();
+  }
+  brush.fillStyle = grad;
+  for (let k = 0; k < 1150; k++) {
+    const u = (k * 0.381966 + time * (0.095 + 0.031 * sin(k))) % 1;
+    if (!enabled && u > 0.32) continue;
+    const punch = Math.exp(-350 * (phase - u) ** 2);
+    brush.globalAlpha = 0.32 + 0.64 * punch;
+    const size = 1 + 2 * punch + cos(k) * 0.55;
+    brush.fillRect(w * (0.1 + 0.8 * u), position(u, k % 76), size, size);
+  }
+  brush.translate(w / 2, mid);
+  for (let k = 0; k < 32; k++) {
+    const angle = (tau * k) / 32;
+    brush.beginPath();
+    brush.ellipse(
+      0,
+      0,
+      h * (0.31 + 0.041 * sin(angle * 3 + time)),
+      h * (0.1 + 0.05 * cos(time + angle)),
+      time * 0.28 + angle,
+      0,
+      tau,
+    );
+    brush.globalAlpha = enabled ? 0.32 : 0.04;
+    brush.lineWidth = 0.85;
+    brush.stroke();
+  }
+  brush.translate(-w / 2, -mid);
+  brush.globalAlpha = 1;
+  if (!paused && inView) requestStream();
+}
+new IntersectionObserver(([entry]) => {
+  inView = entry.isIntersecting;
+  if (inView) requestStream();
+}).observe(stream);
+new ResizeObserver(requestStream).observe(stream);
+setPaused(paused);
+updateHandoff();
+
+const ribbon = $("#ribbon");
+for (let i = 0; i < 42; i++) {
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute(
+    "d",
+    `M0 ${170 + i * 3} C310 ${-100 + i * 9},360 ${690 - i * 12},600 ${220 - i * 2} S810 ${20 + i * 10},930 ${260 - i * 4}`,
+  );
+  path.setAttribute("opacity", 0.22 + (0.5 * i) / 42);
+  ribbon.append(path);
+}

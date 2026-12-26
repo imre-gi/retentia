@@ -61,9 +61,9 @@
           Menu ☰
         </button>
         <nav id="links">
-          <a href="#how">How it works</a><a href="#features">Features</a
-          ><a href="#dashboard">VS Code</a><a href="#tools">MCP tools</a
-          ><a href="#demo">Demo</a><a href="#install">Installation</a>
+          <a href="#how">How it works</a><a href="#demo">Demo</a
+          ><a href="#features">Features</a><a href="#dashboard">VS Code</a
+          ><a href="#tools">MCP tools</a><a href="#install">Installation</a>
         </nav>
         <a class="button git" href="https://github.com/imre-gi/retentia"
           ><svg viewBox="0 0 24 24"><use href="#github" /></svg>GitHub<svg
@@ -175,6 +175,15 @@
         </div>
       </div>
       <section class="wrap block" id="how">
+        <svg id="ribbon" viewBox="0 0 900 440" aria-hidden="true">
+          <defs>
+            <linearGradient id="thread">
+              <stop stop-color="#b395ff" />
+              <stop offset="0.48" stop-color="#8f83ff" />
+              <stop offset="1" stop-color="#69ffe6" />
+            </linearGradient>
+          </defs>
+        </svg>
         <div class="label">01 / How it works</div>
         <h2>New chat. Same project.</h2>
         <p class="lead">
@@ -211,30 +220,58 @@
         </div>
       </section>
       <section id="demo">
-        <div class="wrap block">
-          <div class="label">02 / Interactive example</div>
-          <h2>Where did we leave off?</h2>
-          <div class="example">
+        <div class="wrap">
+          <div class="label">02 / Interactive demo · Simulated sessions</div>
+          <h2>Close the chat. <em>Keep the context.</em></h2>
+          <div class="deck">
+            <div class="cases" role="group" aria-label="Select a handoff">
+              <button aria-pressed="true">Checkout</button
+              ><button aria-pressed="false">API migration</button
+              ><button aria-pressed="false">Build failure</button>
+            </div>
+            <button
+              id="bridge"
+              role="switch"
+              aria-checked="true"
+              aria-label="Use Retentia"
+            >
+              Retentia <span>ON</span>
+            </button>
+          </div>
+          <div class="transit">
+            <canvas id="stream" aria-hidden="true"></canvas>
+            <div class="port">
+              <strong>›_</strong>Codex<small>Friday</small>
+            </div>
+            <div class="port">
+              <svg viewBox="0 0 32 32"><use href="#mark" /></svg
+              ><span id="topic"></span>
+            </div>
+            <div class="port">
+              <strong>✳</strong>Claude Code<small>Monday</small>
+            </div>
+          </div>
+          <div class="transport">
+            <span id="trace"></span><button id="restart">↻ Replay</button
+            ><button id="freeze">Ⅱ Pause</button>
+          </div>
+          <div class="handoff">
             <div>
-              <p>
-                Explore a sample checkout session. Choose a question to see what
-                your agent could recall.
-              </p>
-              <div id="questions">
-                <button aria-pressed="true">What did we decide?</button>
-                <button aria-pressed="false">How long do we hold stock?</button>
-                <button aria-pressed="false">What still needs testing?</button>
-              </div>
+              <b>New chat / You</b>
+              <h3 id="prompt"></h3>
             </div>
-            <div class="result" aria-live="polite">
-              <div class="label">basket → checkout</div>
-              <h3>Reserve stock before payment.</h3>
-              <p>
-                Two shoppers could pay for the last item. Hold it while the
-                first payment is pending.
-              </p>
-              <code>decision / 01</code>
+            <div aria-live="polite">
+              <b id="found"></b>
+              <p id="reply"></p>
             </div>
+          </div>
+          <div id="records">
+            <div class="cases" role="group" aria-label="Inspect saved records">
+              <button aria-pressed="true">01 Decision</button
+              ><button aria-pressed="false">02 Evidence</button
+              ><button aria-pressed="false">03 Open task</button>
+            </div>
+            <p id="source" aria-live="polite"></p>
           </div>
         </div>
       </section>
@@ -609,7 +646,7 @@
           </dl>
         </div>
       </section>
-      <section class="tint">
+      <section class="tint" id="privacy">
         <div class="wrap block">
           <div class="label">08 / Local storage</div>
           <h2>What stays on your machine?</h2>

@@ -684,12 +684,11 @@
         <div class="label">09 / Installation</div>
         <h2>Get started for free.</h2>
         <p>
-          With Git, Node.js 20+ and npm installed, build the topic-enabled
-          preview branch shown here. Topic features and the disposable demo
-          require this version.
+          With Git, Node.js 20+ and npm installed, clone Retentia and build it
+          locally.
         </p>
         <div class="terminal">
-          <pre><code>git clone --branch feat/FRED-9999-retentia-topics https://github.com/imre-gi/retentia.git
+          <pre><code>git clone https://github.com/imre-gi/retentia.git
 cd retentia
 npm install
 npm run build</code></pre>
@@ -700,10 +699,9 @@ npm run build</code></pre>
           <details open>
             <summary>Try a disposable demo</summary>
             <p>
-              On a checkout with topic support, run four sample records through
-              an in-memory SQLite database. Three checkout records should match
-              “basket” while the icon change stays out. Your personal store is
-              untouched.
+              Run four sample records through an in-memory SQLite database.
+              Three checkout records should match “basket” while the icon change
+              stays out. Your personal store is untouched.
             </p>
             <code>node scripts/topic-demo.mjs</code>
           </details>

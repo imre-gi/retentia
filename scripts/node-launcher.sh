@@ -6,6 +6,7 @@ root_dir=$(dirname -- "$script_dir")
 mode=${1-}
 if [ "$mode" = --hook ]; then
   shift
+  case "${1-}" in */retentia-enforcement.mjs) set -- "$@" "$root_dir" ;; esac
 fi
 try_node() {
   candidate=$1

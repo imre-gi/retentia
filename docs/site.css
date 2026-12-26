@@ -908,7 +908,7 @@ h1 em,
   box-shadow: inset 0 1px #34334e;
 }
 #demo h2 {
-  font-size: clamp(42px, 5vw, 86px);
+  font-size: clamp(38px, 4.15vw, 62px);
   margin: 18px 0 30px;
 }
 .deck,
@@ -955,8 +955,21 @@ h1 em,
 }
 .transit {
   position: relative;
-  height: clamp(212px, 20vw, 320px);
+  height: clamp(280px, 22vw, 350px);
   background: radial-gradient(ellipse at center, #524dff22, transparent 65%);
+}
+#demo #benefit {
+  max-width: 98ch;
+  color: #dad9ef;
+  margin: 18px 0 0;
+  line-height: 1.45;
+}
+
+#demo .port:nth-child(4) strong {
+  color: #92ccff;
+}
+#demo .port strong {
+  font-size: clamp(21px, 2.1vw, 32px);
 }
 #stream {
   inset: 0;
@@ -966,15 +979,11 @@ h1 em,
   touch-action: auto;
 }
 .port {
-  width: 20%;
-  position: relative;
-  flex-direction: column;
-  justify-content: center;
-  gap: 7px;
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%);
   pointer-events: none;
-  font-size: clamp(14px, 1.4vw, 22px);
-  font-weight: bold;
-  letter-spacing: -0.04em;
 }
 .port strong,
 .port svg {
@@ -989,14 +998,18 @@ h1 em,
   border: 1px solid currentColor;
   border-radius: 22px;
 }
-.port:last-child strong {
+.port.recipient strong {
   color: #ffab79;
   box-shadow: 0 0 40px #ff916a46;
 }
 .port small,
 .port span {
+  position: absolute;
+  top: calc(100% + 28px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
   font: 12px monospace;
-  letter-spacing: 0;
 }
 .port svg {
   color: #99ffe9;
@@ -1005,14 +1018,13 @@ h1 em,
   box-shadow: 0 0 38px #45ffdf88;
 }
 .port span {
-  position: absolute;
-  top: calc(100% + 10px);
-  white-space: nowrap;
-  background: #131227ef;
-  padding: 5px 10px;
-  border-radius: 8px;
+  top: calc(100% + 7px);
+  font:
+    600 clamp(14px, 1.3vw, 20px) Arial,
+    sans-serif;
+  letter-spacing: -0.03em;
 }
-.offline .port:nth-child(3) {
+.offline .store {
   filter: grayscale(1);
 }
 .transport {
@@ -1150,11 +1162,7 @@ dl > div:hover {
   #bridge {
     margin-left: auto;
   }
-  .port {
-    width: 23%;
-    text-align: center;
-    font-size: 13px;
-  }
+
   .port strong,
   .port svg {
     height: 46px;
@@ -1167,8 +1175,41 @@ dl > div:hover {
     padding: 5px;
   }
   .port span {
-    top: calc(100% + 46px);
-    font-size: 11px;
+    font-size: 12px;
+  }
+  .port small {
+    font-size: 10px;
+    top: calc(100% + 23px);
+  }
+  .transit {
+    height: 264px;
+  }
+  #demo .deck .cases {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+  }
+  #demo .deck .cases button {
+    height: 100%;
+    padding: 9px 5px;
+  }
+  .transport button {
+    white-space: nowrap;
+  }
+  #demo .handoff {
+    padding: 18px 0;
+  }
+  #demo #benefit {
+    font-size: 15px;
+  }
+  #demo .port:first-child span {
+    left: 54%;
+  }
+  #demo .recipient span {
+    left: 40%;
+  }
+  #demo .store:last-child small {
+    left: 38%;
   }
   #trace {
     font-size: 10px;

@@ -222,12 +222,16 @@
       <section id="demo">
         <div class="wrap">
           <div class="label">02 / Interactive demo · Simulated sessions</div>
-          <h2>Close the chat. <em>Keep the context.</em></h2>
+          <h2>Your agents change. <em>Your project remembers.</em></h2>
           <div class="deck">
-            <div class="cases" role="group" aria-label="Select a handoff">
-              <button aria-pressed="true">Checkout</button
-              ><button aria-pressed="false">API migration</button
-              ><button aria-pressed="false">Build failure</button>
+            <div
+              class="cases"
+              role="group"
+              aria-label="Select a memory scenario"
+            >
+              <button aria-pressed="true">Resume a session</button
+              ><button aria-pressed="false">Switch agents</button
+              ><button aria-pressed="false">Combine findings</button>
             </div>
             <button
               id="bridge"
@@ -238,18 +242,16 @@
               Retentia <span>ON</span>
             </button>
           </div>
+          <p id="benefit" aria-live="polite"></p>
           <div class="transit">
             <canvas id="stream" aria-hidden="true"></canvas>
-            <div class="port">
-              <strong>›_</strong>Codex<small>Friday</small>
-            </div>
-            <div class="port">
-              <svg viewBox="0 0 32 32"><use href="#mark" /></svg
-              ><span id="topic"></span>
-            </div>
-            <div class="port">
-              <strong>✳</strong>Claude Code<small>Monday</small>
-            </div>
+            <template id="node"
+              ><div class="port">
+                <strong></strong
+                ><svg viewBox="0 0 32 32"><use href="#mark" /></svg>
+                <span></span><small></small></div
+            ></template>
+            <div id="nodes"></div>
           </div>
           <div class="transport">
             <span id="trace"></span><button id="restart">↻ Replay</button
@@ -257,7 +259,7 @@
           </div>
           <div class="handoff">
             <div>
-              <b>New chat / You</b>
+              <b id="prompt-label"></b>
               <h3 id="prompt"></h3>
             </div>
             <div aria-live="polite">

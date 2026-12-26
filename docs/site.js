@@ -219,42 +219,88 @@ document.addEventListener("keydown", (event) => {
 
 const sessions = [
   {
-    topic: "basket → checkout",
+    benefit:
+      "Codex saves Friday’s payment test. On Monday, a fresh chat can recover the failure before you retry.",
+    topic: "Checkout",
+    receiver: "Codex",
+    promptLabel: "Monday / New Codex chat",
+    nodes: [
+      ["›_", "Codex", "Same agent", 0.13, 0.46],
+      ["", "Retentia", "Local memory", 0.87, 0.46],
+    ],
+    routes: [
+      [0, 1, -0.31],
+      [1, 0, 0.31],
+    ],
+    steps: ["Save Friday’s test", "Keep the decision", "Recall on Monday"],
     question: "Can I retry a timed-out basket payment?",
     answer:
-      "Check the payment status first. The original charge may have succeeded. Test a late response and verify a single charge.",
+      "Check the payment status first. Friday’s test showed the charge succeeded two seconds after the timeout. An immediate retry charged twice.",
     missing:
-      "I need the payment provider’s timeout behavior and the team’s retry policy before I can suggest a safe retry.",
+      "I don’t have Friday’s test here. Can you share the payment logs and the retry policy?",
+    labels: ["Decision", "Test log", "Open task"],
     notes: [
-      "Design review · Check status before retrying. Hold the item for ten minutes, then release the reservation.",
-      "Test log · The client timed out at 30 s. The payment succeeded at 32 s. An immediate retry charged twice.",
-      "Regression test · Delay the first response past the timeout. Expect one charge and one reservation.",
+      "Friday · Check payment status before retrying. Hold the item for ten minutes, then release the reservation.",
+      "Friday · The client timed out at 30 s. The payment succeeded at 32 s. An immediate retry charged twice.",
+      "Monday · Simulate a delayed response and verify a single charge and a single reservation.",
     ],
   },
   {
-    topic: "v1 → API",
+    benefit:
+      "Codex records the retirement rule for API v1. Claude Code checks it against saved traffic data without a pasted transcript.",
+    topic: "API migration",
+    receiver: "Claude Code",
+    promptLabel: "Release review / You",
+    nodes: [
+      ["›_", "Codex", "Plan", 0.11, 0.45],
+      ["", "Retentia", "Shared memory", 0.5, 0.45],
+      ["✳", "Claude Code", "Review", 0.89, 0.45],
+    ],
+    routes: [
+      [0, 1, 0],
+      [1, 2, 0],
+    ],
+    steps: ["Save release rule", "Link usage data", "Recall in Claude Code"],
     question: "Can we remove the old API route today?",
     answer:
-      "Keep v1 for the mobile client. Check the last seven days of traffic before removing it. Yesterday’s log still shows v1 requests.",
+      "Keep v1. The release plan requires seven days without requests. Yesterday’s log still shows the previous mobile app calling v1.",
     missing:
       "Which clients still use v1? I need the deprecation agreement and recent traffic logs.",
+    labels: ["Release rule", "Traffic", "Next check"],
     notes: [
-      "Migration plan · Remove v1 after seven consecutive days with no requests.",
+      "Codex · The team agreed to remove v1 after seven consecutive days with no requests.",
       "Access summary · The previous mobile release still called v1 yesterday, after the web app switched to v2.",
       "Release checklist · Repeat the traffic check after the mobile update rolls out.",
     ],
   },
   {
-    topic: "CI → runtime",
-    question: "The build broke again. What fixed it last time?",
+    benefit:
+      "Two agents investigate one broken build. A reviewer can connect the runtime change to the cache test instead of repeating both investigations.",
+    topic: "Build failure",
+    receiver: "Reviewer",
+    promptLabel: "Build review / You",
+    nodes: [
+      ["{ }", "CI agent", "Build log", 0.12, 0.19],
+      ["", "Retentia", "Linked records", 0.5, 0.45],
+      ["✓", "Reviewer", "Next fix", 0.88, 0.45],
+      ["#", "Test agent", "Cache test", 0.12, 0.69],
+    ],
+    routes: [
+      [0, 1, -0.055],
+      [3, 1, 0.055],
+      [1, 2, 0],
+    ],
+    steps: ["Save both findings", "Link by build", "Review together"],
+    question: "Why does CI fail when a clean build passes?",
     answer:
-      "Compare the Node version with the native module build. Last time a clean install under the current runtime fixed it. Check the cache key too.",
+      "The cache restored a Node 20 native module under Node 22. The clean run passed. Include the Node version in the cache key and rerun with a warm cache.",
     missing:
-      "Please share the earlier failure log, runtime versions and the fix you tried.",
+      "Please find the runtime version in the failed job and rerun the build with and without cached dependencies.",
+    labels: ["CI agent", "Test agent", "Open task"],
     notes: [
-      "Build notes · Key the dependency cache by Node version as well as the lockfile.",
-      "Build log · A native module compiled under Node 20 failed to load under Node 22. A clean install passed.",
-      "CI check · Run with a warm cache after changing Node versions and verify the native module loads.",
+      "CI agent · The log shows a native module compiled under Node 20 loading under Node 22.",
+      "Test agent · Same commit, same Node 22 runner. Restored cache failed, clean install passed.",
+      "Build checklist · Verify that changing the Node version invalidates the old cache before merging.",
     ],
   },
 ];
@@ -284,17 +330,40 @@ function inspect(n) {
   $("#source").textContent = sessions[active].notes[n];
   reveal($("#source"));
 }
+function showNodes(item) {
+  const ports = item.nodes.map(([icon, name, caption, x, y], i) => {
+    const port = $("#node").content.firstElementChild.cloneNode(true);
+    port.style.setProperty("--x", x * 100 + "%");
+    port.style.setProperty("--y", y * 100 + "%");
+    port.classList.toggle("store", i === 1);
+    port.classList.toggle("recipient", i === 2);
+    if (icon) {
+      port.querySelector("svg").remove();
+      port.querySelector("strong").textContent = icon;
+    } else port.querySelector("strong").remove();
+    port.querySelector("span").textContent = name;
+    port.querySelector("small").textContent =
+      i === 1 && !enabled ? "Offline" : caption;
+    return port;
+  });
+  $("#nodes").replaceChildren(...ports);
+  ports.forEach((port) => reveal(port.querySelector("svg, strong")));
+}
 function updateHandoff() {
   const item = sessions[active];
   selectors.forEach((b, i) => b.setAttribute("aria-pressed", i === active));
   $("#bridge").setAttribute("aria-checked", enabled);
   $("#bridge span").textContent = enabled ? "ON" : "OFF";
   $("#demo").classList.toggle("offline", !enabled);
-  $("#topic").textContent = enabled ? item.topic : "Disconnected";
+  showNodes(item);
+  $("#benefit").textContent = item.topic + " · " + item.benefit;
+  $("#prompt-label").textContent = item.promptLabel;
+  records.forEach(
+    (button, i) => (button.textContent = "0" + (i + 1) + " " + item.labels[i]),
+  );
   $("#prompt").textContent = item.question;
-  $("#found").textContent = enabled
-    ? "Claude Code / 3 records recalled"
-    : "Claude Code / No shared records";
+  $("#found").textContent =
+    item.receiver + (enabled ? " / 3 records recalled" : " / No saved context");
   $("#reply").textContent = enabled ? item.answer : item.missing;
   $("#records").hidden = !enabled;
   inspect(0);
@@ -332,12 +401,16 @@ function requestStream() {
 // the local store, then diverges toward the next session.
 function renderStream(now) {
   raf = 0;
-  if (!inView && stream.width === stream.clientWidth) return;
+  if (
+    !inView &&
+    stream.width ===
+      Math.round(stream.clientWidth * Math.min(2, devicePixelRatio))
+  )
+    return;
   if (!paused) clock += Math.min(50, now - stamp) / 1000;
   stamp = now;
   const w = stream.clientWidth,
-    h = stream.clientHeight,
-    mid = h / 2;
+    h = stream.clientHeight;
   const ratio = Math.min(2, devicePixelRatio);
   if (
     stream.width !== Math.round(w * ratio) ||
@@ -351,78 +424,96 @@ function renderStream(now) {
   brush.globalCompositeOperation = "lighter";
   const time = clock,
     phase = (time % 7) / 7;
-  const colors = ["#9c7aff", "#5da6ff", "#38ffda"];
-  const grad = brush.createLinearGradient(0, 0, w, 0);
-  grad.addColorStop(0, colors[active]);
-  grad.addColorStop(0.5, "#57efef");
-  grad.addColorStop(1, "#ff9866");
+  const { nodes, routes, steps } = sessions[active];
+  const stage = Math.floor(phase * 3);
   const label = enabled
-    ? ["01 / Save records", "02 / Resolve topic", "03 / Restore context"][
-        Math.min(2, Math.floor(phase * 3))
-      ]
-    : "No memory transfer";
-  if ($("#trace").textContent !== label) {
-    $("#trace").textContent = label;
-    document
-      .querySelectorAll(".port")
-      .forEach((port, i) =>
-        port.classList.toggle("lit", enabled && i === Math.floor(phase * 3)),
-      );
-  }
+    ? "0" + (stage + 1) + " / " + steps[stage]
+    : "Memory disconnected";
+  if ($("#trace").textContent !== label) $("#trace").textContent = label;
+  const lit = stage === 2 && nodes.length === 2 ? 0 : stage;
+  document.querySelectorAll("#nodes .port").forEach((port, i) => {
+    port.classList.toggle(
+      "lit",
+      enabled && (i === lit || (stage === 0 && i === 3)),
+    );
+  });
   for (let i = 0; i < 320; i++) {
     const x = ((i * 0.618 + time * 0.012) % 1) * w;
     brush.fillStyle = "rgba(170,200,255," + (0.25 + 0.21 * sin(time + i)) + ")";
     brush.fillRect(x, h * (0.5 + 0.49 * sin(i * 127)), 1.4, 1.4);
   }
-  function position(u, k) {
-    const radius = h * (0.035 + 0.31 * Math.pow(Math.sin(tau * u), 2));
-    const theta = u * (10 + active * 2) - time * 1.35 + k * 0.09;
-    return (
-      mid +
-      radius *
-        (0.68 * sin(theta) + 0.32 * sin(theta * 1.8 + time * 0.56 + active))
-    );
-  }
-  brush.strokeStyle = grad;
-  for (let k = 0; k < 76; k++) {
-    brush.beginPath();
-    for (let j = 0; j <= 180; j++) {
-      const u = j / 180;
-      if (!enabled && u > 0.32) break;
-      const x = w * (0.1 + 0.8 * u);
-      brush.lineTo(x, position(u, k));
+  // Each route is a directed bundle. Save paths converge on the store
+  // together, then the recall path carries the result to the reader.
+  const palette = ["#a881ff", "#57efef", "#ff9866", "#66baff"];
+  for (const [from, to, bend] of routes) {
+    const saving = to === 1;
+    if (!enabled && !saving) continue;
+    const x0 = nodes[from][3] * w,
+      y0 = nodes[from][4] * h;
+    const x1 = nodes[to][3] * w,
+      y1 = nodes[to][4] * h;
+    const grad = brush.createLinearGradient(x0, y0, x1, y1);
+    grad.addColorStop(0, palette[from]);
+    grad.addColorStop(1, palette[to]);
+    brush.fillStyle = brush.strokeStyle = grad;
+    const width = h * (bend === 0 ? 0.285 : 0.105);
+    function position(u, k) {
+      const t = u * 6 - time * 1.35 + k * 0.09 + from;
+      const wave = 0.68 * sin(t) + 0.32 * sin(t * 1.8 + time * 0.56);
+      return y0 + (y1 - y0) * u + sin(PI * u) * (h * bend + width * wave);
     }
-    brush.globalAlpha = enabled ? 0.19 + 0.08 * cos(k) : 0.025;
-    brush.lineWidth = k % 8 === 0 ? 1.6 : 0.65;
-    brush.stroke();
+    const limit = enabled ? 1 : 0.56;
+    for (let k = 0; k < 70; k++) {
+      brush.beginPath();
+      for (let j = 0; j <= 96; j++) {
+        const u = (j / 96) * limit;
+        brush.lineTo(x0 + (x1 - x0) * u, position(u, k));
+      }
+      brush.globalAlpha = enabled ? 0.175 + 0.07 * cos(k) : 0.025;
+      brush.lineWidth = k % 8 === 0 ? 1.5 : 0.65;
+      brush.stroke();
+    }
+    const front = saving ? phase * 3 : phase * 3 - 2;
+    for (let k = 0; k < 580; k++) {
+      const u = (k * 0.381966 + time * (0.17 + 0.045 * sin(k))) % 1;
+      if (u > limit) continue;
+      const pulse = Math.exp(-150 * (front - u) ** 2);
+      brush.globalAlpha = enabled ? 0.34 + 0.65 * pulse : 0.17;
+      const size = 1 + 2.4 * pulse + 0.52 * cos(k);
+      brush.fillRect(x0 + (x1 - x0) * u, position(u, k % 70), size, size);
+    }
   }
-  brush.fillStyle = grad;
-  for (let k = 0; k < 1150; k++) {
-    const u = (k * 0.381966 + time * (0.095 + 0.031 * sin(k))) % 1;
-    if (!enabled && u > 0.32) continue;
-    const punch = Math.exp(-350 * (phase - u) ** 2);
-    brush.globalAlpha = 0.32 + 0.64 * punch;
-    const size = 1 + 2 * punch + cos(k) * 0.55;
-    brush.fillRect(w * (0.1 + 0.8 * u), position(u, k % 76), size, size);
+  if (nodes.length === 2 && enabled) {
+    brush.globalAlpha = 1;
+    brush.fillStyle = "#c6f7ff";
+    brush.textAlign = "center";
+    brush.font = "bold 12px monospace";
+    brush.fillText("FRI   SAVE →", w / 2, h * 0.46 - 12);
+    brush.fillText("← RECALL   MON", w / 2, h * 0.46 + 15);
   }
-  brush.translate(w / 2, mid);
+  brush.save();
+  brush.translate(w * nodes[1][3], h * nodes[1][4]);
+  brush.strokeStyle = "#68dfeb";
+  const radius = Math.min(h * 0.29, w * (nodes.length === 2 ? 0.12 : 0.21));
   for (let k = 0; k < 32; k++) {
     const angle = (tau * k) / 32;
     brush.beginPath();
     brush.ellipse(
       0,
       0,
-      h * (0.31 + 0.041 * sin(angle * 3 + time)),
-      h * (0.1 + 0.05 * cos(time + angle)),
+      radius * (1 + 0.13 * sin(angle * 3 + time)),
+      radius * (0.34 + 0.15 * cos(time + angle)),
       time * 0.28 + angle,
       0,
       tau,
     );
-    brush.globalAlpha = enabled ? 0.32 : 0.04;
+    brush.globalAlpha = enabled
+      ? 0.19 + 0.24 * Math.exp(-85 * (phase - 0.5) ** 2)
+      : 0.04;
     brush.lineWidth = 0.85;
     brush.stroke();
   }
-  brush.translate(-w / 2, -mid);
+  brush.restore();
   brush.globalAlpha = 1;
   if (!paused && inView) requestStream();
 }

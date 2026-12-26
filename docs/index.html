@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Retentia — Persistent memory for AI agents</title>
+    <meta
+      name="description"
+      content="Give Codex and Claude Code local project memory across sessions with Retentia, a free, open-source MCP server."
+    />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="site.css" />
+    <script defer src="site.js"></script>
+  </head>
+  <body id="top">
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <g id="mark" fill="none" stroke="currentColor" stroke-width="2.1">
+          <ellipse
+            cx="16"
+            cy="16"
+            rx="14"
+            ry="7"
+            transform="rotate(-45 16 16)"
+          />
+          <ellipse
+            cx="16"
+            cy="16"
+            rx="14"
+            ry="7"
+            transform="rotate(15 16 16)"
+          />
+          <ellipse
+            cx="16"
+            cy="16"
+            rx="14"
+            ry="7"
+            transform="rotate(75 16 16)"
+          />
+        </g>
+        <path
+          id="arrow"
+          d="M4 12h16m-7-7 7 7-7 7"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+        />
+        <path
+          id="github"
+          fill="currentColor"
+          d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.6.1.8-.2.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.2.8-1.5-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.3-3.2-.2-.3-.6-1.6.1-3.2 0 0 1-.4 3.4 1.2a12 12 0 0 1 6 0c2.3-1.6 3.3-1.2 3.3-1.2.7 1.6.3 2.9.2 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1.1.9 2.2v3.1c0 .4.2.7.8.6A11.6 11.6 0 0 0 12 .7Z"
+        />
+      </defs>
+    </svg>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="#top"
+          ><svg viewBox="0 0 32 32"><use href="#mark" /></svg>Retentia</a
+        >
+        <button id="menu" aria-expanded="false" aria-controls="links">
+          Menu ☰
+        </button>
+        <nav id="links">
+          <a href="#how">How it works</a><a href="#features">Features</a
+          ><a href="#dashboard">VS Code</a><a href="#tools">MCP tools</a
+          ><a href="#demo">Demo</a><a href="#install">Installation</a>
+        </nav>
+        <a class="button git" href="https://github.com/imre-gi/retentia"
+          ><svg viewBox="0 0 24 24"><use href="#github" /></svg>GitHub<svg
+            class="up"
+            viewBox="0 0 24 24"
+          >
+            <use href="#arrow" /></svg
+        ></a>
+      </div>
+    </header>
+    <main>
+      <section class="hero wrap">
+        <div class="intro">
+          <div class="label"><i></i>Free &amp; open source</div>
+          <h1>Persistent<br />memory for<br /><em>AI agents.</em></h1>
+          <p>
+            Stop re-explaining your project. Save a decision in Codex and pick
+            it up in Claude Code with the evidence and unfinished tests
+            attached.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="#install"
+              >Get started <svg viewBox="0 0 24 24"><use href="#arrow" /></svg
+            ></a>
+            <a class="button" href="#demo"
+              ><svg viewBox="0 0 24 24">
+                <path
+                  d="M6 4v16l13-8Z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                /></svg
+              >Try demo</a
+            >
+          </div>
+        </div>
+        <figure aria-label="Interactive particle sculpture">
+          <div class="stage">
+            <canvas
+              width="640"
+              height="600"
+              aria-label="Drag to rotate the particle sculpture"
+            ></canvas>
+            <span class="cross"></span><span class="cross"></span
+            ><span class="cross"></span><span class="cross"></span>
+          </div>
+          <figcaption>
+            <span id="figure" aria-live="polite"
+              >Fig. 01 &nbsp; / &nbsp; Memory loop</span
+            >
+            <div class="controls">
+              <button id="prev" aria-label="Previous shape">
+                <svg viewBox="0 0 24 24"><use href="#arrow" /></svg>
+              </button>
+              <button id="motion" aria-label="Pause animation">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                </svg>
+              </button>
+              <button id="next" aria-label="Next shape">
+                <svg viewBox="0 0 24 24"><use href="#arrow" /></svg>
+              </button>
+            </div>
+          </figcaption>
+        </figure>
+      </section>
+      <div class="strip">
+        <div class="wrap integrations">
+          <span class="label">Works with</span>
+          <span
+            ><svg
+              viewBox="0 0 32 32"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <rect x="2" y="4" width="28" height="24" rx="8" />
+              <path d="m8 11 5 5-5 5m8-1h8" /></svg
+            >Codex</span
+          >
+          <span
+            ><svg viewBox="0 0 32 32" stroke="currentColor" stroke-width="3">
+              <path
+                d="M16 1v30M1 16h30M3 8l26 16M8 3l16 26M3 24 29 8M8 29 24 3"
+              /></svg
+            >Claude Code</span
+          >
+          <span
+            ><svg viewBox="0 0 32 32" fill="currentColor" fill-rule="evenodd">
+              <path
+                d="M1 9 5 6l8 6L24 1l7 3v24l-7 3-11-11-8 6-4-3 8-7zm5 2 5 5-5 5 7-5zm11 5 7 5V11z"
+              /></svg
+            >VS Code</span
+          >
+          <span
+            ><svg
+              viewBox="0 0 32 32"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+            >
+              <path
+                d="M2 14 13 3c5-5 12 2 7 7L10 20m-4-2L17 7c5-5 12 2 7 7L14 24l6 6M10 20c-5 5 2 12 7 7l13-13"
+              /></svg
+            >MCP</span
+          >
+        </div>
+      </div>
+      <section class="wrap block" id="how">
+        <div class="label">01 / How it works</div>
+        <h2>New chat. Same project.</h2>
+        <p class="lead">
+          Friday, you debugged a checkout failure in Codex. Monday, you open
+          Claude Code. Instead of pasting the whole conversation, ask where you
+          left off. Retentia gives both agents access to the same local memory
+          through MCP.
+        </p>
+        <div class="steps">
+          <article>
+            <b>01</b>
+            <h3>Save a decision</h3>
+            <p>
+              Keep the reasoning, source and next steps together in a local
+              SQLite database.
+            </p>
+          </article>
+          <article>
+            <b>02</b>
+            <h3>Connect the names</h3>
+            <p>
+              Define aliases for a topic so “basket” and “carrello” both lead to
+              checkout.
+            </p>
+          </article>
+          <article>
+            <b>03</b>
+            <h3>Resume the work</h3>
+            <p>
+              Ask a connected agent what’s still open. Follow the source IDs
+              back to the original records.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section id="demo">
+        <div class="wrap block">
+          <div class="label">02 / Interactive example</div>
+          <h2>Where did we leave off?</h2>
+          <div class="example">
+            <div>
+              <p>
+                Explore a sample checkout session. Choose a question to see what
+                your agent could recall.
+              </p>
+              <div id="questions">
+                <button aria-pressed="true">What did we decide?</button>
+                <button aria-pressed="false">How long do we hold stock?</button>
+                <button aria-pressed="false">What still needs testing?</button>
+              </div>
+            </div>
+            <div class="result" aria-live="polite">
+              <div class="label">basket → checkout</div>
+              <h3>Reserve stock before payment.</h3>
+              <p>
+                Two shoppers could pay for the last item. Hold it while the
+                first payment is pending.
+              </p>
+              <code>decision / 01</code>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="wrap block" id="features">
+        <div class="label">03 / Project memory</div>
+        <h2>What changed while you were away?</h2>
+        <div class="split">
+          <div class="sticky">
+            <p>
+              A teammate changed the retry policy. Your last chat still says
+              “try again immediately.” Which instruction should your agent
+              follow?
+            </p>
+            <div class="history">
+              <div><b>Monday · Decision</b><s>Retry immediately.</s></div>
+              <div><b>Tuesday · Evidence</b>Two charges after a timeout.</div>
+              <div>
+                <b>Wednesday · Revised decision</b>Check payment status before
+                retrying.
+              </div>
+              <div>
+                <b>Thursday · Open task</b>Test a delayed payment response.
+              </div>
+            </div>
+            <small>Illustrative project history</small>
+          </div>
+          <div class="stories">
+            <article>
+              <b>01 / History</b>
+              <h3>Recover the rule that applied then</h3>
+              <p>
+                Link the replacement decision to the earlier one. Ask for the
+                topic as of Monday to investigate an old release, then return to
+                the current view before changing code.
+              </p>
+            </article>
+            <article>
+              <b>02 / Evidence</b>
+              <h3>Check why a rule exists</h3>
+              <p>
+                Attach a sanitized test excerpt to the record. Follow the links
+                from the decision to the failed task, the agent that ran it and
+                the resulting artifact. Search evidence by source or project to
+                find the original observation.
+              </p>
+            </article>
+            <article>
+              <b>03 / Retrieval</b>
+              <h3>Keep the icon out of checkout</h3>
+              <p>
+                A search for “basket” can find a pinned design note about an
+                icon. Define “basket” as an alias of checkout and retrieve
+                confirmed topic members instead. Review proposed matches,
+                disambiguate shared names or fall back to full-text search.
+              </p>
+            </article>
+            <article>
+              <b>04 / Maintenance</b>
+              <h3>Retire advice that aged badly</h3>
+              <p>
+                List older notes for review. Pin active constraints, merge
+                duplicates while keeping evidence links and archive obsolete
+                procedures. Restore them if an older branch needs support.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="tint" id="context">
+        <div class="wrap block">
+          <div class="label">04 / Context budget</div>
+          <h2>How much should the agent read?</h2>
+          <p>
+            Start with the open question. Expand only when you need the
+            underlying records. Try the three topic views on this sample payment
+            history.
+          </p>
+          <div class="reader">
+            <div id="modes">
+              <button aria-pressed="true">
+                Overview <small>6,000 characters</small>
+              </button>
+              <button aria-pressed="false">
+                Working <small>18,000 characters</small>
+              </button>
+              <button aria-pressed="false">
+                Evidence <small>24,000 characters</small>
+              </button>
+            </div>
+            <div class="sample" aria-live="polite">
+              <b id="budget">Overview · 6,000 character budget</b>
+              <div class="meter"></div>
+              <p>Checkout · 1 current decision · 1 open test</p>
+              <p hidden>
+                Check payment status before retrying. Simulate a delayed
+                response to verify the customer is charged once.
+              </p>
+              <p hidden>
+                Test excerpt #02 · The first payment succeeded after the client
+                timed out. A second request created another charge.
+              </p>
+            </div>
+          </div>
+          <p class="fine">
+            These are default character limits, not token counts. For a custom
+            context pack, set a character budget and request IDs, brief notes, a
+            task primer or full evidence. Continue through longer topic results
+            with a cursor.
+          </p>
+        </div>
+      </section>
+      <section class="wrap block" id="dashboard">
+        <div class="label">05 / VS Code extension</div>
+        <h2>See what each agent did.</h2>
+        <p>
+          When several agents share a task, a final summary can hide an
+          unfinished check. Open the Agent Command Center in VS Code to inspect
+          the recorded work.
+        </p>
+        <a
+          class="preview"
+          href="assets/retentia-dashboard-preview.png"
+          aria-label="View full-size dashboard example"
+          ><img
+            src="assets/retentia-dashboard-preview.png"
+            width="1280"
+            height="720"
+            loading="lazy"
+            alt="Retentia dashboard preview with worker status, task filters and execution history"
+        /></a>
+        <small
+          >Dashboard preview with sample data · Select the image to
+          enlarge</small
+        >
+        <div class="matrix">
+          <article>
+            <b>Control</b>
+            <h3>Find a stalled handoff</h3>
+            <p>
+              Inspect the live agent and task map. Select a worker to review
+              activity, recorded reasoning summaries and a preview of its
+              context.
+            </p>
+          </article>
+          <article>
+            <b>Memory</b>
+            <h3>Prepare the next session</h3>
+            <p>
+              Search saved knowledge alongside the compact context pack. Use
+              Quick Input to add a memory or save a session summary while the
+              details are fresh.
+            </p>
+          </article>
+          <article>
+            <b>Quality</b>
+            <h3>Spot weak evidence</h3>
+            <p>
+              Check memory confidence, evidence coverage, pinned records and
+              budget usage. Run Doctor to check the database, schema, search
+              index and write access.
+            </p>
+          </article>
+          <article>
+            <b>Operations</b>
+            <h3>Investigate repeated failures</h3>
+            <p>
+              Compare task outcomes, execution trends and active workload across
+              agents. Narrow the history by project, model or status to see
+              which runs need attention.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section class="dark" id="workflow">
+        <div class="wrap block">
+          <div class="label">06 / Workflow</div>
+          <h2>Bring your existing work.</h2>
+          <div class="stories">
+            <article>
+              <h3>Import selected sessions</h3>
+              <p>
+                Read local Codex, Claude Code and GitHub Copilot Chat histories
+                into the activity log. Choose providers, paths, date range and
+                import limits. Preserve available model, tool and task metadata.
+                Review the source files for sensitive content first.
+              </p>
+              <code
+                >node dist/cli.js ingest --providers codex --lookback-days 7
+                --max-import 100</code
+              >
+            </article>
+            <article>
+              <h3>Turn activity into reusable knowledge</h3>
+              <p>
+                An event records what happened in a run. Save the conclusion
+                separately as a fact, decision, constraint, preference,
+                procedure, artifact, episode or to-do. A failed build and the
+                fix worth remembering serve different purposes.
+              </p>
+              <code
+                >node dist/cli.js memory --kind procedure --title "Verify
+                payment retries" --body "Simulate a delayed response and check
+                the charge count." --tags checkout</code
+              >
+            </article>
+            <article>
+              <h3>Organize an existing store</h3>
+              <p>
+                Define topics and aliases, assign or reject individual matches
+                and link related topics. For bulk indexing, back up the
+                database, preview a dictionary-based backfill on a copy and
+                review the manifest before applying it. The CLI also supports
+                topic merging and rollback of a backfill run.
+              </p>
+              <code
+                >node dist/cli.js topic-define --slug checkout --aliases
+                "basket,carrello"</code
+              >
+            </article>
+            <article>
+              <h3>Make recall part of the routine</h3>
+              <p>
+                With the included hooks installed, compatible clients can
+                require a Retentia read before technical tools run and check for
+                a recorded outcome before a substantive task ends. A receipt
+                shows the agent recorded its work. You still need to verify the
+                code and tests.
+              </p>
+              <code>UserPromptSubmit → PreToolUse → PostToolUse → Stop</code>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section id="tools" class="wrap block">
+        <div class="label">07 / Developer reference</div>
+        <h2>Explore all 18 MCP tools.</h2>
+        <p>
+          Retentia runs locally as a Model Context Protocol server over standard
+          input and output. Search by name or by what you want to do.
+        </p>
+        <input
+          id="filter"
+          type="search"
+          aria-label="Filter MCP tools"
+          placeholder="Search tools, e.g. evidence"
+        />
+        <div id="count" role="status">18 tools</div>
+        <div class="group">
+          <h3>Recall project context</h3>
+          <dl>
+            <div>
+              <dt>topic_context</dt>
+              <dd>
+                Resolve a name or ID, then page through linked sources and open
+                work.
+              </dd>
+            </div>
+            <div>
+              <dt>memory_context</dt>
+              <dd>
+                Build a context pack that fits the character budget you set.
+              </dd>
+            </div>
+            <div>
+              <dt>memory_search</dt>
+              <dd>
+                Find matching snippets with full-text or hybrid retrieval,
+                filters and ranking explanations.
+              </dd>
+            </div>
+            <div>
+              <dt>memory_get</dt>
+              <dd>Read a full record by ID, including an archived one.</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="group">
+          <h3>Record work and proof</h3>
+          <dl>
+            <div>
+              <dt>agent_event</dt>
+              <dd>
+                Log activity, subagent work, tool calls and final outcomes.
+              </dd>
+            </div>
+            <div>
+              <dt>memory_add</dt>
+              <dd>
+                Save a durable finding with tags, confidence and source events.
+              </dd>
+            </div>
+            <div>
+              <dt>evidence_add</dt>
+              <dd>
+                Attach an immutable excerpt to a source. Redaction is enabled by
+                default.
+              </dd>
+            </div>
+            <div>
+              <dt>evidence_search</dt>
+              <dd>Search supporting excerpts by text, project and source.</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="group">
+          <h3>Maintain the store</h3>
+          <dl>
+            <div>
+              <dt>memory_update</dt>
+              <dd>Revise content and metadata as the project changes.</dd>
+            </div>
+            <div>
+              <dt>memory_pin</dt>
+              <dd>Pin a critical record or unpin it when priorities shift.</dd>
+            </div>
+            <div>
+              <dt>memory_stale</dt>
+              <dd>
+                List active records older than a chosen threshold for review.
+              </dd>
+            </div>
+            <div>
+              <dt>memory_merge</dt>
+              <dd>
+                Consolidate duplicates and redirect their evidence and graph
+                links.
+              </dd>
+            </div>
+            <div>
+              <dt>memory_archive</dt>
+              <dd>Hide a retired record from normal recall or restore it.</dd>
+            </div>
+            <div>
+              <dt>memory_delete</dt>
+              <dd>
+                Permanently remove a record and its memory-scoped evidence with
+                explicit confirmation.
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <div class="group">
+          <h3>Trace and inspect</h3>
+          <dl>
+            <div>
+              <dt>graph_edge</dt>
+              <dd>
+                Connect agents, tasks, artifacts, decisions and memories with
+                named relationships.
+              </dd>
+            </div>
+            <div>
+              <dt>graph_neighborhood</dt>
+              <dd>
+                Follow incoming and outgoing links around a specific record.
+              </dd>
+            </div>
+            <div>
+              <dt>dashboard_snapshot</dt>
+              <dd>
+                Read agent activity, tasks, subtasks, graph links and a context
+                preview.
+              </dd>
+            </div>
+            <div>
+              <dt>health_check</dt>
+              <dd>
+                Check SQLite, schema, full-text indexing and write access
+                without changing your records.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+      <section class="tint">
+        <div class="wrap block">
+          <div class="label">08 / Local storage</div>
+          <h2>What stays on your machine?</h2>
+          <div class="steps">
+            <article>
+              <h3>The memory store</h3>
+              <p>
+                SQLite stores your records locally. Its FTS5 index handles text
+                searches. Retentia needs no hosted database, embedding service
+                or separate API key for local recall.
+              </p>
+            </article>
+            <article>
+              <h3>The model boundary</h3>
+              <p>
+                A connected coding client may send retrieved context to its
+                model provider. Keep secrets out of memories, sanitize excerpts
+                and treat imports and backups as sensitive.
+              </p>
+            </article>
+            <article>
+              <h3>Separate projects</h3>
+              <p>
+                Project filters narrow search results. They provide no access
+                control. Use separate database files for clients or teams that
+                should never share context.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section id="install" class="wrap block">
+        <div class="label">09 / Installation</div>
+        <h2>Get started for free.</h2>
+        <p>
+          With Git, Node.js 20+ and npm installed, build the topic-enabled
+          preview branch shown here. Topic features and the disposable demo
+          require this version.
+        </p>
+        <div class="terminal">
+          <pre><code>git clone --branch feat/FRED-9999-retentia-topics https://github.com/imre-gi/retentia.git
+cd retentia
+npm install
+npm run build</code></pre>
+          <button id="copy">Copy</button>
+        </div>
+        <div class="setup">
+          <h3>Choose your next step</h3>
+          <details open>
+            <summary>Try a disposable demo</summary>
+            <p>
+              On a checkout with topic support, run four sample records through
+              an in-memory SQLite database. Three checkout records should match
+              “basket” while the icon change stays out. Your personal store is
+              untouched.
+            </p>
+            <code>node scripts/topic-demo.mjs</code>
+          </details>
+          <details>
+            <summary>Connect Codex</summary>
+            <p>
+              Preview registration first. Remove the dry-run flag when ready to
+              register the local server, then verify it with
+              <code>codex mcp get retentia</code>.
+            </p>
+            <code>node dist/cli.js install --client codex --dry-run</code>
+          </details>
+          <details>
+            <summary>Connect Claude Code</summary>
+            <p>
+              Generate the configuration, then copy the returned mcpServers
+              block into your Claude Code MCP configuration. Point both clients
+              at the same store for a shared handoff.
+            </p>
+            <code>node dist/cli.js mcp-config --client claude-code</code>
+          </details>
+          <details>
+            <summary>Install the VS Code extension and hooks</summary>
+            <p>
+              The full installer rebuilds the native SQLite dependency, packages
+              the extension, sets up hooks for Codex and Claude Code, registers
+              Codex when available and writes a Claude Code configuration
+              reference. Review these client changes before running it.
+            </p>
+            <code>npm run install:vscode</code>
+          </details>
+          <details>
+            <summary>Use another MCP client or the CLI</summary>
+            <p>
+              Configure your client to launch the stdio server from the
+              checkout. For terminal-only use, initialize with
+              <code>node dist/cli.js init</code> and check the store with
+              <code>node dist/cli.js doctor</code>.
+            </p>
+            <code>node dist/cli.js mcp</code>
+          </details>
+        </div>
+        <a class="guide" href="https://github.com/imre-gi/retentia#quick-start"
+          >Continue with agent setup ↗</a
+        >
+      </section>
+    </main>
+    <footer class="wrap bar">
+      <a class="brand" href="#top"
+        ><svg viewBox="0 0 32 32"><use href="#mark" /></svg>Retentia</a
+      ><small>MIT License</small><a href="#top">Back to top ↑</a>
+    </footer>
+  </body>
+</html>

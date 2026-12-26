@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { backfill } from "./topic-backfill.js";
+import { context, link } from "./topic-context.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -38,6 +40,7 @@ const APP_NAME = "retentia";
 const DEFAULT_V2_MCP_SERVER_NAME = "retentia";
 const SUPPORTED_CLIENTS = ["codex", "claude-code"] as const;
 const V2_TOP_LEVEL_ACTIONS = new Set([
+  "topic-context","topic-merge", "topic-backfill", "topic-define", "topic-assign", "topic-link", "topic-drain", "topic-rollback",
   "init",
   "install",
   "mcp-config",
@@ -136,9 +139,31 @@ async function handleV2Command(
     return;
   }
 
+  const opt=parsed.options;
+  const required=(key:string)=>getRequiredString(opt[key],"--"+key);
+  if(action==="topic-backfill"){
+    if(!dataFile || Boolean(opt["dry-run"])===Boolean(opt.apply)) throw Error("Specify --data-file and either --dry-run or --apply MANIFEST");
+    printJson(backfill(v2DataFile, required("dictionary"),required("run"),opt.apply?required("apply"):undefined));
+    return;
+  }
   const engine = new V2MemoryEngine(v2DataFile);
   try {
     switch (action) {
+      case "topic-context":
+        printJson(context(engine.topics, JSON.parse(required("json"))));return;
+      case "topic-merge":
+        printJson(engine.topics.merge(required("from"),required("to"),opt.apply===true));return;
+      case "topic-define":
+        printJson({id:engine.topics.define(getOptionalString(opt.namespace)??"*",required("slug"),getCsvList(opt.aliases),getOptionalString(opt.id))});return;
+      case "topic-assign":
+        engine.topics.assign(required("topic"),Number(required("memory")),getOptionalString(opt.state));printJson({ok:true});return;
+      case "topic-link":
+        link(engine.topics,required("from"),required("to"),required("relation"),Number(required("proof")),getOptionalString(opt.date));printJson({ok:true});return;
+      case "topic-drain":
+        while(engine.topics.drain()){}
+        printJson(engine.topics.health());return;
+      case "topic-rollback":
+        engine.topics.rollback(required("run"));printJson({ok:true});return;
       case "init":
         printJson({
           ok: true,
@@ -169,6 +194,7 @@ async function handleV2Command(
 
       case "memory": {
         const saved = engine.addMemory({
+          topicIds:getCsvList(opt.topics),
           kind: getV2MemoryKind(
             getRequiredString(parsed.options.kind, "--kind"),
           ),
@@ -385,7 +411,7 @@ async function handleV2Command(
 
       case "doctor":
       case "health": {
-        printJson(engine.buildHealthReport());
+        printJson({...engine.buildHealthReport(),topics:engine.topics.diagnostics()});
         return;
       }
 
@@ -789,6 +815,14 @@ function printHelp(): void {
     `  ${APP_NAME} edge --from-type <type> --from-id <id> --to-type <type> --to-id <id> --relation <name>`,
     `  ${APP_NAME} graph --node-type <type> --node-id <id>`,
     `  ${APP_NAME} dashboard [--limit <n>]`,
+    `  ${APP_NAME} topic-define --slug <slug> [--aliases <csv>] [--namespace <project>]`,
+    `  ${APP_NAME} topic-context --json <request>`,
+    `  ${APP_NAME} topic-assign --topic <id> --memory <id> [--state rejected]`,
+    `  ${APP_NAME} topic-merge --from <id> --to <id> [--apply]`,
+    `  ${APP_NAME} topic-link --from <node> --to <node> --relation <relation> --proof <memory-id>`,
+    `  ${APP_NAME} topic-backfill --data-file <path> --dictionary <path> --run <id> (--dry-run | --apply <manifest>)`,
+    `  ${APP_NAME} topic-rollback --run <id>`,
+    `  ${APP_NAME} topic-drain`,
     `  ${APP_NAME} doctor [--data-file <path>]`,
     "",
     "Global options:",

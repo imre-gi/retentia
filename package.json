@@ -16,6 +16,7 @@
   ],
   "scripts": {
     "build": "node scripts/clean-dist.mjs dist && tsc -p tsconfig.json",
+    "pretest": "npm run build",
     "test": "vitest run",
     "install:mcp": "npm run build && node dist/cli.js install",
     "vscode:build": "npm --prefix vscode-extension run build",
@@ -49,7 +50,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
-    "better-sqlite3": "^12.11.1"
+    "better-sqlite3": "^12.11.1",
+    "zod": "^4.3.6"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",

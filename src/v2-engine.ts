@@ -1,3 +1,4 @@
+import { Topics, hash } from "./topics.js";
 import Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import { dirname } from "node:path";
@@ -136,6 +137,7 @@ const DEFAULT_CONTEXT_CHARS = 1600;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export class V2MemoryEngine {
+  readonly topics: Topics;
   private readonly db: Database.Database;
   private readonly dbFile: string;
 
@@ -146,13 +148,38 @@ export class V2MemoryEngine {
     this.db.pragma("journal_mode = WAL");
     this.db.pragma("foreign_keys = ON");
     this.initialize();
+    this.topics = new Topics(this.db);
+    if(this.topics.health().pending) this.topics.drain();
   }
 
   close(): void {
     this.db.close();
   }
 
-  addEvent(input: V2EventInput): V2Event {
+  addEvent(input: V2EventInput & {topicIds?: string[]; outcomeKey?: string}): V2Event {
+    if (!input.topicIds?.length && !input.outcomeKey) return this.insertEvent(input);
+    if (input.type !== "outcome" || !input.summary?.trim()) throw Error("Expected an outcome with summary");
+    return this.db.transaction(() => {
+      const digest = hash(JSON.stringify(input));
+      if (input.outcomeKey) {
+        const previous = this.db.prepare("select * from topic_receipts where key=?").get(input.outcomeKey) as {event:number;digest:string}|undefined;
+        if(previous){
+          if(previous.digest!==digest) throw Error("Conflicting outcome");
+          return this.getEvent(previous.event);
+        }
+      }
+      const event=this.insertEvent(input);
+      for(const id of new Set(input.topicIds)) {
+        this.topics.require(id);
+        if (!this.db.prepare("select id from topics where id=? and (namespace='*' or namespace=?)").get(id,event.project)) throw Error("Invalid scope");
+        this.db.prepare("insert into topic_events values(?,?)").run(id,event.id);
+      }
+      if(input.outcomeKey) this.db.prepare("insert into topic_receipts values(?,?,?)").run(input.outcomeKey,event.id,digest);
+      return event;
+    }).immediate();
+  }
+
+  private insertEvent(input: V2EventInput): V2Event {
     const createdAt = input.createdAt || new Date().toISOString();
     const info = this.db
       .prepare(
@@ -270,7 +297,15 @@ export class V2MemoryEngine {
     return Boolean(row);
   }
 
-  addMemory(input: V2MemoryInput): V2Memory {
+  addMemory(input: V2MemoryInput & {topicIds?: string[]}): V2Memory {
+    return this.db.transaction(() => {
+      const m = this.insertMemory(input);
+      for(const id of input.topicIds ?? []) this.topics.assign(id,m.id);
+      return m;
+    })();
+  }
+
+  private insertMemory(input: V2MemoryInput): V2Memory {
     const now = input.createdAt || new Date().toISOString();
     const info = this.db
       .prepare(
@@ -370,6 +405,10 @@ export class V2MemoryEngine {
   }
 
   mergeMemories(primaryId: number, duplicateIds: number[]): V2Memory {
+    return this.db.transaction(() => this.mergeAtomic(primaryId, duplicateIds)).immediate();
+  }
+
+  private mergeAtomic(primaryId:number, duplicateIds:number[]):V2Memory {
     const primary = this.getMemory(primaryId);
     const uniqueDuplicateIds = [
       ...new Set(duplicateIds.filter((id) => id > 0 && id !== primaryId)),
@@ -411,6 +450,7 @@ export class V2MemoryEngine {
     });
 
     for (const duplicateId of uniqueDuplicateIds) {
+      this.db.prepare("INSERT OR IGNORE INTO topic_memberships SELECT topic,?,run,state,reason,confidence,fingerprint FROM topic_memberships WHERE memory=? AND run='manual'").run(primaryId,duplicateId);
       this.db
         .prepare(
           "UPDATE graph_edges SET from_id = ? WHERE from_type = 'memory' AND from_id = ?",

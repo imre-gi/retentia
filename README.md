@@ -1,70 +1,135 @@
-# Retentia
+# Retentia · Local AI memory for Codex and Claude Code
 
-Retentia is a local-first memory, task history, and agent graph engine for
-AI-assisted development. It gives Codex, Claude Code, Copilot-oriented workflows,
-and other MCP-compatible clients a durable SQLite memory instead of relying only
-on chat context.
+**Pick up a project where the last coding session left off.** Retentia is a local-first Model Context Protocol (MCP) server that connects decisions, evidence and open tasks across chats. Ask about a feature by name or alias and follow the answer back to the records behind it.
 
-The current runtime is Retentia. It stores:
+[Try the demo](#try-it-in-memory) · [Connect Codex](#codex) · [Connect Claude Code](#claude-code) · [Index existing memories](#index-existing-memories) · [Explore the MCP API](#mcp-tools)
 
-- events: task starts, completions, failures, tool calls, file changes, decisions,
-  and other execution activity
-- memories: durable facts, decisions, procedures, constraints, preferences,
-  artifacts, todos, and episodes
-- graph edges: relationships between tasks, agents, artifacts, decisions, and
-  memories
-- dashboard snapshots: compact operational state for agents, tasks, activities,
-  memories, graph edges, and context preview
+> **“Where did we leave the basket flow?”**
+>
+> **Decision** — Reserve stock before payment.
+>
+> **Constraint** — Release reservations after ten minutes.
+>
+> **Still open** — Verify retries after a timeout.
+>
+> These three records belong to `checkout`. The team also calls it `basket` and `carrello`. None of the three titles contains those words.
 
-Retentia is designed to be useful even when no remote service is available. The
-default database lives on the local machine at:
+## Try it in memory
 
-```text
-~/.retentia/retentia-v2.db
+From a checkout with Node.js 20+ and npm, run the following commands. The demo uses a temporary in-memory SQLite database. It needs no API key and leaves your personal store untouched.
+
+```bash
+npm ci
+npm run build
+node scripts/topic-demo.mjs
 ```
 
-## What Retentia Does
+The example creates four memories, queries `basket`, and checks the IDs returned. A pinned note about a basket **icon** stays outside the payment topic. The chart shows the contents of this small fixture. It measures no production workload.
 
-Retentia solves a specific problem: AI coding sessions lose project memory unless
-the user manually re-explains previous work. Retentia provides a local memory
-layer that agents can query before work starts and update while work progresses.
+```mermaid
+pie showData
+    title Four memories in the demo
+    "Checkout decision" : 1
+    "Reservation constraint" : 1
+    "Open retry test" : 1
+    "Unrelated icon change" : 1
+```
 
-It supports four core workflows.
+## What your agent can recover
 
-1. Local memory retrieval
+| When you ask | What Retentia provides | How to check it |
+| --- | --- | --- |
+| “Why did we choose this?” | Decisions with links to evidence and earlier records | Follow the source ID and relationship path |
+| “What changed since October?” | Dated supersessions and a historical view | Compare `asOf` with the current result |
+| “What still needs testing?” | Todos and recorded outcomes | Inspect open items and the linked event |
+| “Does the other team call it something else?” | Stable topic IDs, aliases and multiple memberships | Inspect the matched alias or disambiguate candidates |
+| “Can we resume in another chat?” | Local SQLite storage shared by configured clients | Open a fresh session against the same database |
 
-   Search previous facts, decisions, procedures, constraints, artifacts, and
-   episodes by text, project, kind, or tags.
+## How a topic becomes context
 
-2. Prompt-ready context packs
+```mermaid
+flowchart LR
+    Q[Question] --> R{Resolve topic}
+    R -->|One match| M[Confirmed memories]
+    R -->|Several| A[Choose a candidate]
+    R -->|Unknown| F[Full-text search]
+    A --> M
+    M --> G[Follow evidence and dependencies]
+    G --> T[Apply date and project filters]
+    T --> P[Return a page with sources]
+    P -->|More detail| G
+```
 
-   Build compact context blocks with hard character budgets so a model can be
-   primed without dumping an entire history.
+SQLite FTS5 handles text search. Explicit assignments, normalized tags and project matches connect records to topics. Title-only matches stay in a proposal list until reviewed. A multilingual alias is a name you define. Retentia does not require an embedding service or a vector database.
 
-3. Task and agent observability
+| Reading mode | Default character budget | Best for |
+| --- | ---: | --- |
+| `overview` | 6,000 | Decisions, source IDs, counts and open work |
+| `working` | 18,000 | Reading memory excerpts while coding |
+| `evidence` | 24,000 | Inspecting longer bodies and linked evidence in pages |
 
-   Record execution events with source, actor, role, task id, project, summary,
-   artifacts, tags, and structured payloads.
+## Give a project its first topic
 
-4. Execution graph
+Run this example once against a scratch database. Replace the aliases and decision with your own when you are ready.
 
-   Link memories, tasks, artifacts, and decisions so later sessions can recover
-   why something exists and what it relates to.
+```bash
+demo_dir=$(mktemp -d)
+db="$demo_dir/demo.db"
+node dist/cli.js topic-define --slug checkout --aliases "basket,carrello" --data-file "$db"
+node dist/cli.js memory --kind decision --title "Reserve stock before payment" \
+  --body "Avoid selling the last item twice." --tags checkout --data-file "$db"
+node dist/cli.js topic-context --json '{"query":"carrello","mode":"working"}' --data-file "$db"
+```
 
-## Who It Is For
+## Index existing memories
 
-Use Retentia when you want:
+Back up the SQLite database using a consistent SQLite backup first. Test on a copy. Prepare a JSON array in `topics.json`.
 
-- Codex to recall prior implementation decisions before touching a repo
-- a persistent task log across coding sessions
-- a local memory database that is not tied to one model vendor
-- MCP tools for memory search and update
-- a VS Code dashboard for inspecting agents, tasks, memories, and graph edges
-- a way to ingest local session logs from Codex, Claude Code, and Copilot Chat
+```json
+[
+  {"slug":"checkout","aliases":["basket","carrello"]},
+  {"slug":"refunds","aliases":["returns"],"namespace":"store"}
+]
+```
 
-Do not use Retentia as a secret store. It is local by default, but it can contain
-sensitive development context if an agent writes secrets into memory. Do not add
-credentials, private tokens, production customer data, or raw participant data.
+Use a new run name for each generation. The preview reads the source in read-only mode and builds the proposed index in memory.
+
+```bash
+node dist/cli.js topic-backfill --data-file "$db" --dictionary topics.json --run pilot --dry-run
+```
+
+Check the counts and the distribution by topic. After reviewing the preview, set `manifest` to its exact digest. A changed input requires a fresh preview.
+
+```bash
+node dist/cli.js topic-backfill --data-file "$db" --dictionary topics.json --run pilot --apply "$manifest"
+node dist/cli.js doctor --data-file "$db"
+```
+
+Use `topic-rollback --run pilot` against the same file to switch the membership generation back. The dictionary and original records remain. Inspect unassigned records with `memory_search`. For an uncertain match, use `topic-assign --topic ID --memory NUMBER --state confirmed` or `--state rejected`. Use `topic-drain` to process queued changes from the CLI.
+
+## Inside a coding session
+
+```mermaid
+sequenceDiagram
+    participant U as Developer
+    participant C as Coding agent
+    participant H as Local hooks
+    participant R as Retentia MCP
+    U->>C: Resume checkout
+    H->>C: Request topic recall
+    C->>R: memory_context with topic enabled
+    R-->>C: Sources, revision and next cursor
+    C->>R: topic_context for supporting evidence
+    C->>C: Inspect code and run checks
+    C->>R: Save a decision and record the outcome
+    H->>C: Check the completion receipt
+    U->>C: Start a new chat about the basket
+    C->>R: Resolve the same topic by alias
+```
+
+Hooks guide compatible clients and check tool receipts. The agent still needs to read the code, decide which findings to keep and verify the current state. Local storage does not prevent an MCP client from sending retrieved context to its model provider. Use separate databases for separate trust boundaries. Project filters narrow results and do not provide access control.
+
+![Retentia dashboard preview](docs/assets/retentia-dashboard-preview.png)
 
 ## Repository Layout
 
@@ -180,16 +245,14 @@ The hooks run on these lifecycle events:
 - `PostToolUse`: tracks whether the current turn has inspected and updated Retentia.
 - `Stop`: blocks task completion until Retentia has been updated after substantive work.
 
-Valid Retentia read tools are:
+Start with topic recall. Supported reads include:
 
+- `topic_context`
 - `memory_search`
 - `memory_context`
 - `dashboard_snapshot`
 
-Valid Retentia write tools are:
-
-- `agent_event`
-- `memory_add`
+Use `memory_add` for durable facts. Finish substantive work with `agent_event` of type `outcome` and a non-empty summary. Administrative records do not close a task.
 
 The hook installation is idempotent. Re-running the installer replaces older
 Retentia enforcement hooks while preserving unrelated hooks already configured
@@ -305,6 +368,33 @@ command.
 ## MCP Tools
 
 Retentia exposes these MCP tools.
+
+### `topic_context`
+
+```json
+{"query":"basket","mode":"working","depth":2,"limit":10,"maxChars":12000}
+```
+
+Pass either `query` or `topicId`. Narrow by `project`, use an ISO UTC timestamp for `asOf`, or select sections with `include` (decisions, facts, open_items, dependencies, history, evidence). A depth of zero lists direct records. Depths one to three expand links. Set `proposals` to true to review tentative matches separately.
+
+On a resolved page, inspect `summary`, `sources`, `remaining` and `hasMore`. Repeat the same request with `cursor` set to `nextCursor`. A long record can span pages. Reassemble fragments by key and offset. Restart on `stale_cursor`. A partial result indicates pending indexing. An ambiguous query returns candidates. An unknown query can fall back to text search.
+
+Use `memory_context` with `topic: true` and a query for initial recall. Attach `topicIds` to `memory_add` and to an `agent_event` of type `outcome`. For a resolved topic the hook requires its ID, an `outcomeKey`, a non-empty summary and `payload.validation`. Reuse the same key and identical arguments when retrying that outcome. Use a new key for new work.
+
+```json
+{
+  "source": "codex",
+  "type": "outcome",
+  "summary": "Verified the checkout retry after timeout",
+  "topicIds": ["<resolved topic ID>"],
+  "outcomeKey": "checkout-timeout-run-01",
+  "payload": {"validation": "Local retry test passed", "blockers": []}
+}
+```
+
+To record a verified replacement, run `topic-link --from memory:2 --to memory:1 --relation supersedes --proof 3` with real IDs from your database. Both endpoints must be decisions in the same project as the proof. A change to a record can make its earlier text unavailable. The historical view flags that gap. It cannot restore overwritten text.
+
+To rename a topic, pass its existing ID to `topic-define --id ID --slug new-name` in the same namespace. The original alias remains searchable. Preview a merge with `topic-merge --from OLD_ID --to NEW_ID`. Only add `--apply` after reviewing the count. Redirects preserve old IDs.
 
 ### `agent_event`
 
@@ -474,8 +564,7 @@ For non-trivial technical work, the intended Retentia workflow is:
 
 1. Inspect memory first.
 
-   Use `memory_search` or `memory_context` with the target project, module,
-   issue id, feature name, or file path.
+   Request `memory_context` with `topic: true` and a concise query. Use `memory_search` for unmatched terms.
 
 2. Record the task start.
 
@@ -494,8 +583,7 @@ For non-trivial technical work, the intended Retentia workflow is:
 
 5. Record completion.
 
-   Use `agent_event` with `type: "task_completed"` or `type: "task_failed"` and
-   include validation status and edited artifacts.
+   Use `agent_event` with `type: "outcome"`, a summary, validation status and edited artifacts.
 
 ## CLI Command Reference
 

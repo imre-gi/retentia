@@ -242,6 +242,12 @@ function resolveVsCodeMcpConfigPaths() {
 }
 
 export function installRetentiaHooks(userDirectory = homedir()) {
+  const hookScriptPath = installHookScript(userDirectory);
+  installCodexHooks(hookScriptPath, userDirectory);
+  installClaudeCodeHooks(hookScriptPath, userDirectory);
+}
+
+export function installHookScript(userDirectory = homedir()) {
   const hookScriptPath = join(userDirectory, ".retentia", "hooks", "retentia-enforcement.mjs");
   const source = readFileSync(new URL("./retentia-enforcement.mjs", import.meta.url));
   mkdirSync(dirname(hookScriptPath), { recursive: true });
@@ -251,8 +257,7 @@ export function installRetentiaHooks(userDirectory = homedir()) {
     renameSync(temporary, hookScriptPath);
   }
   chmodSync(hookScriptPath, 0o755);
-  installCodexHooks(hookScriptPath, userDirectory);
-  installClaudeCodeHooks(hookScriptPath, userDirectory);
+  return hookScriptPath;
 }
 
 function installCodexHooks(hookScriptPath, userDirectory) {
